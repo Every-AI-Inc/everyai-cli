@@ -271,14 +271,12 @@ async function completeSignupHandoff(baseUrl: string, accessToken: string): Prom
       headers: { authorization: `Bearer ${accessToken}` },
       redirect: 'error',
     }, 50_000);
-    if (result?.completed !== true) {
-      throw new CliError('Every did not confirm your signup.', ExitCode.GENERIC, 'signup_handoff');
-    }
+    if (result?.completed === true) return;
   } catch (err) {
     // Servers before the handoff still support the original signup flow.
     if (err instanceof HttpStatusError && err.status === 404) return;
-    throw new CliError('Every could not finish signup. Run every signup again to retry.', ExitCode.NETWORK, 'signup_handoff');
   }
+  throw new CliError('Every could not finish signup. Run every signup again to retry.', ExitCode.NETWORK, 'signup_handoff');
 }
 
 /**
