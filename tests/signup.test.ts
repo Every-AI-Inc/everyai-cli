@@ -40,6 +40,7 @@ interface MockState {
   authorizationRequests: string[];
   tokenRequests: string[];
   openedUrls: string[];
+  signupHandoffs: Array<{ authorized: boolean; priorToolCalls: number }>;
   signupReady: boolean;
 }
 
@@ -195,6 +196,7 @@ describe('every signup', () => {
       // Exactly one authorization URL: printed once, opened once, requested once.
       expect(state.openedUrls).toEqual([out[0].url]);
       expect(state.authorizationRequests).toEqual([out[0].url]);
+      expect(state.signupHandoffs).toEqual([{ authorized: true, priorToolCalls: 0 }]);
       expect(state.openedUrls.some((url) => url.includes('/sign-up'))).toBe(false);
       const authorize = new URL(String(out[0].url));
       expect(authorize.pathname).toBe('/authorize');
@@ -208,6 +210,30 @@ describe('every signup', () => {
       expect(JSON.parse(await readFile(path.join(box.configDir, 'tokens.json'), 'utf8'))).toMatchObject({
         tokens: { [`custom:${MOCK_BASE_URL}`]: { access_token: 'exchanged-token' } },
       });
+    } finally {
+      await box.close();
+    }
+  });
+
+  it('uses the original signup flow when the server has no handoff', async () => {
+    const box = await sandbox();
+    try {
+      const result = await runCli(['signup', '--json'], box.env({ EVERYAI_MOCK_SIGNUP_HANDOFF_STATUS: '404' }), box.cwd);
+      expect(result.code, result.stdout).toBe(0);
+      expect(box.state().toolCalls).toEqual([{ name: 'get_signup_status', arguments: {} }]);
+    } finally {
+      await box.close();
+    }
+  });
+
+  it('stops before saving credentials or requesting signup status after a handoff failure', async () => {
+    const box = await sandbox();
+    try {
+      const result = await runCli(['signup', '--json'], box.env({ EVERYAI_MOCK_SIGNUP_HANDOFF_STATUS: '503' }), box.cwd);
+      expect(result.code).toBe(7);
+      expect(lastLine(result.stdout)).toMatchObject({ ok: false, error: { code: 'signup_handoff' } });
+      expect(box.state().toolCalls).toEqual([]);
+      await expect(readFile(path.join(box.configDir, 'tokens.json'))).rejects.toMatchObject({ code: 'ENOENT' });
     } finally {
       await box.close();
     }
