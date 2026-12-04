@@ -1,5 +1,11 @@
 # @everyai/cli
 
+## 0.12.1
+
+### Patch Changes
+
+- 7658ee9: Update the agent skill to explain who approves a new prospecting target and when it can use AI credits.
+
 ## 0.12.0
 
 ### Minor Changes
