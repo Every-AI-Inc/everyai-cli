@@ -1,5 +1,11 @@
 # @everyai/cli
 
+## 0.12.2
+
+### Patch Changes
+
+- 26bdac5: Use the Every CLI signup handoff to preserve the CLI trial offer for eligible new accounts.
+
 ## 0.12.1
 
 ### Patch Changes
