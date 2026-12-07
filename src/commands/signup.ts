@@ -3,6 +3,7 @@ import { resolveBaseUrl } from '../lib/config.js';
 import { CliError } from '../lib/errors.js';
 import { ExitCode } from '../lib/exit-codes.js';
 import { formatSuccess } from '../lib/output.js';
+import { fetchJsonWithTimeout, HttpStatusError } from '../lib/auth/discovery.js';
 import { invalidateUserInfoCache } from '../lib/auth/userinfo.js';
 import { autoInstallSkill, SkillAutoInstallResult } from '../lib/skill-auto-install.js';
 import { refreshInstalledSkills } from '../lib/skill-refresh.js';
@@ -262,6 +263,22 @@ async function forgetCachedIdentity(staging: boolean | undefined): Promise<void>
   await invalidateUserInfoCache(resolveBaseUrl({ staging })).catch(() => undefined);
 }
 
+async function completeSignupHandoff(baseUrl: string, accessToken: string): Promise<void> {
+  const url = new URL('/signup/cli', baseUrl).toString();
+  try {
+    const result = await fetchJsonWithTimeout<{ completed?: boolean }>(url, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${accessToken}` },
+      redirect: 'error',
+    }, 50_000);
+    if (result?.completed === true) return;
+  } catch (err) {
+    // Servers before the handoff still support the original signup flow.
+    if (err instanceof HttpStatusError && err.status === 404) return;
+  }
+  throw new CliError('Every could not finish signup. Run every signup again to retry.', ExitCode.NETWORK, 'signup_handoff');
+}
+
 /**
  * `every signup`: one browser authorization, then the server's signup status.
  *
@@ -291,6 +308,7 @@ export async function signupCommand(
   try {
     await completeBrowserLogin({ json: opts.json, staging: opts.staging }, {
       ...deps,
+      afterTokenExchange: completeSignupHandoff,
       flow: {
         timeoutMs: timeoutSeconds * 1000,
         onAuthorizationUrl(url) {

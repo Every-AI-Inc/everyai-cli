@@ -430,6 +430,7 @@ export interface BrowserLoginDependencies {
    * caller prints the authorization URL itself and the login preamble is skipped.
    */
   flow?: Pick<LoginFlowOptions, 'timeoutMs' | 'onAuthorizationUrl' | 'onBrowserOpened'>;
+  afterTokenExchange?: (baseUrl: string, accessToken: string) => Promise<void>;
   /** Where installed skills are looked for when refreshing them after login. */
   skillRefresh?: Omit<SkillRefreshOptions, 'errorOutput'>;
 }
@@ -468,6 +469,7 @@ export async function completeBrowserLogin(
     },
     ...deps.flow,
   });
+  await deps.afterTokenExchange?.(baseUrl, tokenSet.access_token);
 
   let userinfo: UserInfo | undefined;
   try {

@@ -21,6 +21,10 @@ vi.mock('../src/lib/auth/userinfo', async (importOriginal) => ({
     org_name: 'Owner',
   })),
 }));
+vi.mock('../src/lib/auth/discovery', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/lib/auth/discovery')>()),
+  fetchJsonWithTimeout: vi.fn(async () => ({ completed: true })),
+}));
 
 import { signupCommand, signupNextStep, signupWaitGuidance } from '../src/commands/signup';
 import type { LoginFlowOptions } from '../src/lib/auth/flow';

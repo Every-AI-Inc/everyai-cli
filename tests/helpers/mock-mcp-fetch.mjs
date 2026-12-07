@@ -217,7 +217,7 @@ export const INVALID_API_KEY = 'evk_00000000-0000-0000-0000-000000000000.bad';
 function readState() {
   const defaults = {
     listCalls: 0, toolCalls: [], openidCalls: 0, userinfoCalls: 0,
-    authorizationRequests: [], networkFailures: [], tokenRequests: [], openedUrls: [],
+    authorizationRequests: [], networkFailures: [], tokenRequests: [], openedUrls: [], signupHandoffs: [],
     signupReady: false,
     tokenUserInfo: { 'test-token': defaultUserInfo, 'exchanged-token': defaultUserInfo },
     apiKeys: [VALID_API_KEY],
@@ -345,6 +345,15 @@ export function installMockMcpFetch(mockBaseUrl, mockStateFile, visitCallback = 
       const headers = new Headers(init.headers);
       const info = state.tokenUserInfo[headers.get('authorization')?.replace(/^Bearer /, '')];
       return info ? response(info) : response({ error: 'unauthorized' }, 401);
+    }
+
+    if (method === 'POST' && url.pathname === '/signup/cli') {
+      const state = readState();
+      const auth = new Headers(init.headers).get('authorization');
+      state.signupHandoffs.push({ authorized: auth === 'Bearer exchanged-token', priorToolCalls: state.listCalls });
+      writeState(state);
+      const status = Number(process.env.EVERYAI_MOCK_SIGNUP_HANDOFF_STATUS ?? '200');
+      return response(status === 200 ? { completed: true } : { error: 'signup unavailable' }, status);
     }
 
     if ((init.method ?? 'GET') !== 'POST' || url.pathname !== '/') {
